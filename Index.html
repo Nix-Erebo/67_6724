@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Corrida para o 67 - Lobby Online</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: Arial, sans-serif;
+      background: #141824;
+      color: #ffffff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 16px;
+    }
+    .caixa {
+      background: #1f2638;
+      padding: 24px;
+      border-radius: 14px;
+      width: 100%;
+      max-width: 520px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+    h1 { margin: 0 0 6px; text-align: center; }
+    .sub { text-align: center; color: #94a3b8; font-size: 13px; margin-bottom: 14px; }
+    .barra-topo {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: #141824;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      margin-bottom: 14px;
+    }
+    .badge {
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-weight: bold;
+      background: #334155;
+      color: #e2e8f0;
+    }
+    .badge.online { background: #166534; color: #bbf7d0; }
+    .badge.local { background: #854d0e; color: #fef08a; }
+    .linha { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    input, select {
+      flex: 1;
+      min-width: 120px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 14px;
+    }
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primario { background: #38bdf8; color: #082f49; }
+    .btn-roxo { background: #a855f7; color: #ffffff; }
+    .btn-verde { background: #4ade80; color: #052e16; }
+    .btn-neutro { background: #475569; color: #ffffff; }
+    .salas-barra { display: flex; gap: 8px; margin-bottom: 14px; }
+    .btn-sala { flex: 1; background: #334155; color: #ffffff; }
+    .salas-lista {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: 10px 0 14px;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+    .sala-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #141824;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    .jogadores {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 12px 0;
+    }
+    .jogador {
+      background: #141824;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 2px solid transparent;
+    }
+    .jogador.vez { border-color: #facc15; }
+    .jogador-topo { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+    .barra-bg {
+      background: #334155;
+      height: 8px;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .barra-fill { height: 100%; background: #38bdf8; transition: width 0.2s; }
+    .barra-fill.exato { background: #4ade80; }
+    .barra-fill.estouro { background: #f87171; }
+    .placar-destaque {
+      text-align: center;
+      font-size: 48px;
+      font-weight: bold;
+      color: #4ade80;
+      margin: 8px 0;
+    }
+    .mensagem {
+      text-align: center;
+      min-height: 24px;
+      font-weight: bold;
+      color: #facc15;
+      margin: 10px 0;
+    }
+    .historico {
+      background: #141824;
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 12px;
+      color: #cbd5e1;
+      max-height: 120px;
+      overflow-y: auto;
+    }
+    .historico div { padding: 2px 0; border-bottom: 1px solid #1f2638; }
+    .oculto { display: none; }
+  </style>
+</head>
+<body>
+  <div class="caixa">
+    <h1>Corrida para o 67</h1>
+    <div class="sub">Alvo: 67 • Sorteio de 1 a 12</div>
+
+    <div class="barra-topo">
+      <span id="statusConexao" class="badge local">Modo Local (Abas)</span>
+      <span id="meuInfo">Jogador</span>
+    </div>
+
+    <!-- LOBBY -->
+    <div id="telaLobby">
+      <div class="linha">
+        <input id="inputApelido" type="text" maxlength="18" placeholder="Seu apelido" />
+        <button id="btnCriarSala" class="btn-primario">Criar Sala</button>
+      </div>
+
+      <div class="linha">
+        <input id="inputCodigo" type="text" maxlength="8" placeholder="Código da sala (ex: A1B2C3)" style="text-transform:uppercase" />
+        <button id="btnEntrarCodigo" class="btn-roxo">Entrar</button>
+      </div>
+
+      <div class="salas-barra">
+        <button class="btn-sala" data-rapida="SALA01">Sala 1</button>
+        <button class="btn-sala" data-rapida="SALA02">Sala 2</button>
+        <button class="btn-sala" data-rapida="SALA03">Sala 3</button>
+      </div>
+
+      <div class="sub" style="text-align:left; margin-bottom:4px;">Salas abertas:</div>
+      <div id="listaSalas" class="salas-lista"></div>
+    </div>
+
+    <!-- SALA -->
+    <div id="telaSala" class="oculto">
+      <div class="linha" style="justify-content:space-between; align-items:center;">
+        <div>
+          <strong id="tituloSala">Sala</strong>
+          <div id="infoModo" class="sub" style="text-align:left; margin:0;">Modo: Turnos</div>
+        </div>
+        <div class="linha" style="margin:0;">
+          <button id="btnCopiarConvite" class="btn-neutro">Copiar Convite</button>
+          <button id="btnSairSala" class="btn-neutro">Sair</button>
+        </div>
+      </div>
+
+      <div id="controlesHost" class="linha oculto">
+        <select id="selectModo">
+          <option value="turnos">Turnos sincronizados</option>
+          <option value="livre">Corrida livre</option>
+        </select>
+        <button id="btnIniciar" class="btn-verde">Iniciar Partida</button>
+      </div>
+
+      <div class="linha">
+        <button id="btnPronto" class="btn-roxo" style="flex:1;">Marcar Pronto</button>
+        <button id="btnBot" class="btn-neutro">+ Bot Teste</button>
+      </div>
+
+      <div id="meuTotal" class="placar-destaque">0</div>
+      <div id="mensagem" class="mensagem">Aguardando jogadores...</div>
+
+      <div class="linha">
+        <button id="btnSortear" class="btn-primario" style="flex:1;" disabled>Sortear (1 a 12)</button>
+        <button id="btnReiniciar" class="btn-neutro" disabled>Reiniciar Sala</button>
+      </div>
+
+      <div id="listaJogadores" class="jogadores"></div>
+
+      <div class="sub" style="text-align:left; margin-bottom:4px;">Histórico de jogadas:</div>
+      <div id="historico" class="historico"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    const ALVO = 67;
+    const FIREBASE_CONFIG = window.__FIREBASE_CONFIG__ || null;
+
+    const params = new URLSearchParams(location.search);
+    const salaInicialUrl = (params.get("sala") || "").toUpperCase();
+
+    const meuId = "p_" + Math.random().toString(36).slice(2, 9);
+    let meuApelido = localStorage.getItem("c67_apelido") || ("Jogador_" + meuId.slice(-3));
+    let salaAtualId = null;
+    let estadoSala = null;
+    let modoOnline = false;
+    let db = null;
+    let firestoreMod = null;
+    let unsubSala = null;
+    let unsubLobby = null;
+    const canalLocal = new BroadcastChannel("corrida_67_lobby");
+    const salasLocais = JSON.parse(localStorage.getItem("c67_salas_locais") || "{}");
+
+    const el = (id) => document.getElementById(id);
+    el("inputApelido").value = meuApelido;
+    if (salaInicialUrl) el("inputCodigo").value = salaInicialUrl;
+    el("meuInfo").textContent = meuApelido;
+
+    function salvarLocal() {
+      localStorage.setItem("c67_salas_locais", JSON.stringify(salasLocais));
+      canalLocal.postMessage({ tipo: "sync", salas: salasLocais });
+    }
+
+    function gerarCodigo() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let out = "";
+      for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function criarEstadoInicial(codigo, hostId, hostNome) {
+      return {
+        codigo,
+        hostId,
+        status: "lobby", // lobby | jogando | finalizado
+        modo: "turnos", // turnos | livre
+        turnoIndex: 0,
+        vencedor: null,
+        mensagem: "Aguardando jogadores ficarem prontos...",
+        jogadores: [
+          { id: hostId, nome: hostNome, total: 0, pronto: true, acabou: false, bot: false }
+        ],
+        historico: [],
+        atualizadoEm: Date.now()
+      };
+    }
+
+    async function iniciarBackend() {
+      if (!FIREBASE_CONFIG) {
+        el("statusConexao").textContent = "Modo Local (Abas)";
+        el("statusConexao").className = "badge local";
+        renderLobby(Object.values(salasLocais));
+        return;
+      }
+      try {
+        const [{ initializeApp }, authMod, fsMod] = await Promise.all([
+          import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"),
+          import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"),
+          import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")
+        ]);
+        const app = initializeApp(FIREBASE_CONFIG);
+        const auth = authMod.getAuth(app);
+        await authMod.signInAnonymously(auth);
+        db = fsMod.getFirestore(app);
+        firestoreMod = fsMod;
+        modoOnline = true;
+        el("statusConexao").textContent = "Online (Firestore)";
+        el("statusConexao").className = "badge online";
+
+        const colRef = fsMod.collection(db, "salas_67");
+        unsubLobby = fsMod.onSnapshot(colRef, (snap) => {
+          const lista = snap.docs.map((d) => d.data());
+          renderLobby(lista);
+        });
+      } catch (err) {
+        console.error(err);
+        el("mensagem").textContent = "Falha no Firebase, usando modo local.";
+      }
+    }
+
+    function renderLobby(lista) {
+      const container = el("listaSalas");
+      if (!lista || lista.length === 0) {
+        container.innerHTML = '<div class="sala-item">Nenhuma sala aberta ainda.</div>';
+        return;
+      }
+      container.innerHTML = lista
+        .sort((a, b) => (b.atualizadoEm || 0) - (a.atualizadoEm || 0))
+        .map((s) => `
+          <div class="sala-item">
+            <div>
+              <strong>${s.codigo}</strong> • ${s.jogadores?.length || 0} jogador(es) • ${s.status}
+            </div>
+            <button class="btn-primario" data-entrar="${s.codigo}">Entrar</button>
+          </div>
+        `).join("");
+
+      container.querySelectorAll("[data-entrar]").forEach((btn) => {
+        btn.addEventListener("click", () => entrarSala(btn.dataset.entrar));
+      });
+    }
+
+    async function salvarSala(estado) {
+      estado.atualizadoEm = Date.now();
+      estadoSala = estado;
+      if (modoOnline && db && firestoreMod) {
+        const ref = firestoreMod.doc(db, "salas_67", estado.codigo);
+        await firestoreMod.setDoc(ref, estado);
+      } else {
+        salasLocais[estado.codigo] = estado;
+        salvarLocal();
+        renderSala();
+      }
+    }
+
+    async function lerSala(codigo) {
+      if (modoOnline && db && firestoreMod) {
+        const ref = firestoreMod.doc(db, "salas_67", codigo);
+        const snap = await firestoreMod.getDoc(ref);
+        return snap.exists() ? snap.data() : null;
+      }
+      return salasLocais[codigo] || null;
+    }
+
+    function assinarSala(codigo) {
+      if (unsubSala) { unsubSala(); unsubSala = null; }
+      if (modoOnline && db && firestoreMod) {
+        const ref = firestoreMod.doc(db, "salas_67", codigo);
+        unsubSala = firestoreMod.onSnapshot(ref, (snap) => {
+          if (!snap.exists()) return;
+          estadoSala = snap.data();
+          renderSala();
+        });
+      }
+    }
+
+    async function criarSala(codigoFixo = null) {
+      meuApelido = (el("inputApelido").value || "Jogador").trim();
+      localStorage.setItem("c67_apelido", meuApelido);
+      el("meuInfo").textContent = meuApelido;
+
+      const codigo = (codigoFixo || gerarCodigo()).toUpperCase();
+      const existente = await lerSala(codigo);
+      if (existente && codigoFixo) {
+        await entrarSala(codigo);
+        return;
+      }
+      const estado = criarEstadoInicial(codigo, meuId, meuApelido);
+      await salvarSala(estado);
+      abrirTelaSala(codigo);
+    }
+
+    async function entrarSala(codigo) {
+      codigo = codigo.trim().toUpperCase();
+      if (!codigo) return;
+      meuApelido = (el("inputApelido").value || "Jogador").trim();
+      localStorage.setItem("c67_apelido", meuApelido);
+      el("meuInfo").textContent = meuApelido;
+
+      let estado = await lerSala(codigo);
+      if (!estado) {
+        estado = criarEstadoInicial(codigo, meuId, meuApelido);
+      } else if (!estado.jogadores.some((j) => j.id === meuId)) {
+        estado.jogadores.push({
+          id: meuId, nome: meuApelido, total: 0, pronto: false, acabou: false, bot: false
+        });
+      }
+      await salvarSala(estado);
+      abrirTelaSala(codigo);
+    }
+
+    function abrirTelaSala(codigo) {
+      salaAtualId = codigo;
+      el("telaLobby").classList.add("oculto");
+      el("telaSala").classList.remove("oculto");
+      assinarSala(codigo);
+      renderSala();
+    }
+
+    async function sairSala() {
+      if (!estadoSala) return;
+      const copia = structuredClone(estadoSala);
+      copia.jogadores = copia.jogadores.filter((j) => j.id !== meuId);
+      if (copia.jogadores.length > 0 && copia.hostId === meuId) {
+        copia.hostId = copia.jogadores[0].id;
+      }
+      if (copia.jogadores.length === 0) {
+        if (modoOnline && db && firestoreMod) {
+          await firestoreMod.deleteDoc(firestoreMod.doc(db, "salas_67", copia.codigo));
+        } else {
+          delete salasLocais[copia.codigo];
+          salvarLocal();
+        }
+      } else {
+        await salvarSala(copia);
+      }
+      if (unsubSala) { unsubSala(); unsubSala = null; }
+      salaAtualId = null;
+      estadoSala = null;
+      el("telaSala").classList.add("oculto");
+      el("telaLobby").classList.remove("oculto");
+      if (!modoOnline) renderLobby(Object.values(salasLocais));
+    }
+
+    function renderSala() {
+      if (!estadoSala) return;
+      const s = estadoSala;
+      const souHost = s.hostId === meuId;
+      const eu = s.jogadores.find((j) => j.id === meuId);
+      const jogadorDaVez = s.jogadores[s.turnoIndex % Math.max(1, s.jogadores.length)];
+
+      el("tituloSala").textContent = `Sala ${s.codigo} • ${s.status.toUpperCase()}`;
+      el("infoModo").textContent = `Modo: ${s.modo === "turnos" ? "Turnos sincronizados" : "Corrida livre"}`;
+      el("controlesHost").classList.toggle("oculto", !souHost);
+      el("selectModo").value = s.modo;
+
+      const meuTotal = eu ? eu.total : 0;
+      el("meuTotal").textContent = meuTotal;
+      el("meuTotal").style.color = meuTotal === ALVO ? "#4ade80" : meuTotal > ALVO ? "#f87171" : "#38bdf8";
+      el("mensagem").textContent = s.mensagem;
+
+      el("btnPronto").textContent = eu?.pronto ? "Pronto ✓" : "Marcar Pronto";
+      el("btnIniciar").disabled = !souHost || s.jogadores.length < 1;
+
+      const podeSortear = s.status === "jogando" && eu && !eu.acabou &&
+        (s.modo === "livre" || jogadorDaVez?.id === meuId);
+      el("btnSortear").disabled = !podeSortear;
+      el("btnReiniciar").disabled = !souHost;
+
+      el("listaJogadores").innerHTML = s.jogadores.map((j, idx) => {
+        const pct = Math.min(100, Math.round((j.total / ALVO) * 100));
+        const classeBarra = j.total === ALVO ? "exato" : j.total > ALVO ? "estouro" : "";
+        const ehVez = s.status === "jogando" && s.modo === "turnos" && idx === s.turnoIndex % s.jogadores.length;
+        return `
+          <div class="jogador ${ehVez ? "vez" : ""}">
+            <div class="jogador-topo">
+              <div>
+                <strong>${j.nome}</strong>
+                ${j.id === s.hostId ? '<span class="badge">HOST</span>' : ""}
+                ${j.bot ? '<span class="badge">BOT</span>' : ""}
+                ${ehVez ? '<span class="badge" style="background:#facc15;color:#000;">VEZ</span>' : ""}
+              </div>
+              <div>
+                <strong>${j.total}</strong> / ${ALVO} • ${s.status === "lobby" ? (j.pronto ? "Pronto" : "Aguardando") : (j.acabou ? "Encerrou" : "Jogando")}
+              </div>
+            </div>
+            <div class="barra-bg">
+              <div class="barra-fill ${classeBarra}" style="width:${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      el("historico").innerHTML = (s.historico || [])
+        .slice(-15)
+        .reverse()
+        .map((h) => `<div>${h}</div>`)
+        .join("");
+    }
+
+    async function realizarJogada(jogadorId) {
+      if (!estadoSala || estadoSala.status !== "jogando") return;
+      const s = structuredClone(estadoSala);
+      const idx = s.jogadores.findIndex((j) => j.id === jogadorId);
+      if (idx === -1) return;
+      const j = s.jogadores[idx];
+      if (j.acabou) return;
+      if (s.modo === "turnos" && idx !== s.turnoIndex % s.jogadores.length) return;
+
+      const sorteado = Math.floor(Math.random() * 12) + 1;
+      j.total += sorteado;
+
+      if (j.total === ALVO) {
+        j.acabou = true;
+        s.status = "finalizado";
+        s.vencedor = j.nome;
+        s.mensagem = `${j.nome} sorteou ${sorteado} e fez 67 EXATO!`;
+      } else if (j.total > ALVO) {
+        j.acabou = true;
+        s.mensagem = `${j.nome} sorteou ${sorteado} e ESTOUROU (${j.total})!`;
+      } else {
+        s.mensagem = `${j.nome} sorteou ${sorteado} (total ${j.total}, faltam ${ALVO - j.total}).`;
+      }
+
+      s.historico.push(`${j.nome}: +${sorteado} → ${j.total}`);
+
+      const ativos = s.jogadores.filter((p) => !p.acabou);
+      if (s.status !== "finalizado" && ativos.length === 0) {
+        s.status = "finalizado";
+        s.mensagem = "Todos encerraram a corrida!";
+      }
+
+      if (s.modo === "turnos" && s.status === "jogando") {
+        let proximo = (s.turnoIndex + 1) % s.jogadores.length;
+        let tentativas = 0;
+        while (s.jogadores[proximo].acabou && tentativas < s.jogadores.length) {
+          proximo = (proximo + 1) % s.jogadores.length;
+          tentativas++;
+        }
+        s.turnoIndex = proximo;
+      }
+
+      await salvarSala(s);
+
+      // Se a próxima vez for de um Bot no modo turnos, joga automaticamente
+      const proxJog = s.jogadores[s.turnoIndex % s.jogadores.length];
+      if (s.status === "jogando" && s.modo === "turnos" && proxJog?.bot) {
+        setTimeout(() => realizarJogada(proxJog.id), 650);
+      }
+    }
+
+    el("btnCriarSala").addEventListener("click", () => criarSala());
+    el("btnEntrarCodigo").addEventListener("click", () => entrarSala(el("inputCodigo").value));
+    document.querySelectorAll("[data-rapida]").forEach((btn) => {
+      btn.addEventListener("click", () => criarSala(btn.dataset.rapida));
+    });
+    el("btnSairSala").addEventListener("click", sairSala);
+
+    el("btnCopiarConvite").addEventListener("click", async () => {
+      if (!estadoSala) return;
+      const url = `${location.origin}${location.pathname}?sala=${estadoSala.codigo}`;
+      const texto = `Entra no Corrida para o 67! Código: ${estadoSala.codigo} | Link: ${url}`;
+      try {
+        await navigator.clipboard.writeText(texto);
+        el("mensagem").textContent = "Convite copiado!";
+      } catch {
+        el("mensagem").textContent = texto;
+      }
+    });
+
+    el("btnPronto").addEventListener("click", async () => {
+      if (!estadoSala) return;
+      const s = structuredClone(estadoSala);
+      const eu = s.jogadores.find((j) => j.id === meuId);
+      if (eu) eu.pronto = !eu.pronto;
+      await salvarSala(s);
+    });
+
+    el("selectModo").addEventListener("change", async () => {
+      if (!estadoSala || estadoSala.hostId !== meuId) return;
+      const s = structuredClone(estadoSala);
+      s.modo = el("selectModo").value;
+      await salvarSala(s);
+    });
+
+    el("btnIniciar").addEventListener("click", async () => {
+      if (!estadoSala || estadoSala.hostId !== meuId) return;
+      const s = structuredClone(estadoSala);
+      s.status = "jogando";
+      s.vencedor = null;
+      s.turnoIndex = 0;
+      s.historico = [];
+      s.jogadores.forEach((j) => { j.total = 0; j.acabou = false; });
+      s.mensagem = `Partida iniciada! Vez de ${s.jogadores[0].nome}.`;
+      await salvarSala(s);
+      if (s.modo === "turnos" && s.jogadores[0]?.bot) {
+        setTimeout(() => realizarJogada(s.jogadores[0].id), 600);
+      }
+    });
+
+    el("btnReiniciar").addEventListener("click", async () => {
+      if (!estadoSala || estadoSala.hostId !== meuId) return;
+      const s = structuredClone(estadoSala);
+      s.status = "lobby";
+      s.vencedor = null;
+      s.turnoIndex = 0;
+      s.historico = [];
+      s.jogadores.forEach((j) => { j.total = 0; j.acabou = false; j.pronto = j.id === s.hostId; });
+      s.mensagem = "Sala reiniciada! Marquem Pronto para começar.";
+      await salvarSala(s);
+    });
+
+    el("btnSortear").addEventListener("click", () => realizarJogada(meuId));
+
+    el("btnBot").addEventListener("click", async () => {
+      if (!estadoSala) return;
+      const s = structuredClone(estadoSala);
+      const num = s.jogadores.filter((j) => j.bot).length + 1;
+      s.jogadores.push({
+        id: "bot_" + Date.now() + "_" + num,
+        nome: "Bot " + num,
+        total: 0,
+        pronto: true,
+        acabou: false,
+        bot: true
+      });
+      await salvarSala(s);
+    });
+
+    canalLocal.addEventListener("message", (ev) => {
+      if (modoOnline || ev.data?.tipo !== "sync") return;
+      Object.assign(salasLocais, ev.data.salas || {});
+      renderLobby(Object.values(salasLocais));
+      if (salaAtualId && salasLocais[salaAtualId]) {
+        estadoSala = salasLocais[salaAtualId];
+        renderSala();
+      }
+    });
+
+    iniciarBackend();
+  </script>
+</body>
+</html>
